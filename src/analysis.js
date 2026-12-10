@@ -12,8 +12,15 @@ export function validateAnalysis(a) {
 // Model evidence must be an actual excerpt, not an invented characteristic.
 export function groundEvidence(analysis, message) {
   const normalize = text => text.toLocaleLowerCase('es').replace(/\s+/g,' ').trim()
+  const unquote = text => text.trim().replace(/^["“”«»']|["“”«»']$/g,'').trim()
   const source = normalize(message)
-  const signals = analysis.signals.filter(signal => source.includes(normalize(signal.evidence)))
+  const signals = analysis.signals.map(signal=>({...signal,evidence:unquote(signal.evidence)})).filter(signal => signal.evidence && source.includes(normalize(signal.evidence)))
   if (analysis.risk_score >= 50 && !signals.length) throw new Error('No grounded evidence for high risk')
   return {...analysis,signals}
+}
+
+export function normalizeModelAnalysis(value) {
+  // The score thresholds belong to the application; the model's label may drift.
+  if (!value || !Number.isInteger(value.risk_score) || value.risk_score<0 || value.risk_score>100 || !levels.includes(value.risk_level)) throw new Error('Invalid model score')
+  return validateAnalysis({...value,risk_level:riskLevel(value.risk_score)})
 }
