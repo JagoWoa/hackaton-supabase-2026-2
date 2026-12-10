@@ -1,6 +1,7 @@
 import { validateAnalysis } from './analysis.js'
-const url = import.meta.env.VITE_SUPABASE_URL
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+// Public project identifiers; environment variables allow overriding the deployment.
+const url = import.meta.env.VITE_SUPABASE_URL || 'https://kbrmgzxpffzghcmeqevr.supabase.co'
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_67g1-Hx-h4HeiVlKqAXFgg_t8-nS3XL'
 export const configured = Boolean(url && key)
 let token
 export function sessionToken() {

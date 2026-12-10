@@ -10,7 +10,7 @@ Analizador de mensajes sospechosos, construido con Vue 3, Vite, Tailwind, Supaba
 
 ## Entorno
 
-En Vue/Vercel solo se necesitan `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`. Nunca guardar claves de OpenAI o claves administrativas con prefijo `VITE_`.
+La aplicación incluye la URL y la clave publicable del proyecto de la hackatón. Ambas son identificadores públicos; la protección está en las políticas y la Edge Function. Para utilizar otro proyecto, configurar `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en Vue/Vercel. Nunca guardar claves de OpenAI o claves administrativas con prefijo `VITE_`.
 
 En Supabase Edge Functions configurar estos secretos:
 
@@ -19,6 +19,10 @@ En Supabase Edge Functions configurar estos secretos:
 - `ALLOWED_ORIGINS`: orígenes permitidos separados por comas, por ejemplo `https://hackaton-supabase-2026.vercel.app,http://localhost:5173`.
 
 Supabase proporciona `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` al servidor. Nunca enviarlos al frontend.
+
+## Despliegue del backend
+
+Autenticar con `supabase login` y enlazar con `supabase link kbrmgzxpffzghcmeqevr`. La migración `20261210162829` ya se aplicó en el proyecto de la hackatón. Para un proyecto nuevo, aplicar las migraciones con el comando de despliegue de migraciones de la versión instalada de la CLI. Desplegar la función con `supabase functions deploy analyze-message --no-verify-jwt --use-api --yes` (CLI v3). Guardar la clave de OpenAI en Dashboard → Edge Functions → Secrets, o mediante `supabase secrets set --env-file` con un archivo excluido de Git. Después ejecutar `node scripts/check-endpoint.mjs` para validar el endpoint de la hackatón sin consumir OpenAI.
 
 ## Privacidad y límites
 
