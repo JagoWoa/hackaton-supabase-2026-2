@@ -4,3 +4,9 @@ dist/
 !.env.example
 .vercel/
 supabase/.temp/
+__pycache__/
+*.pyc
+.venv/
+
+.vercel
+.env*

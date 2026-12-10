@@ -1,4 +1,5 @@
-import { validateAnalysis, types } from '../../../src/analysis.js'
+import { validateAnalysis, groundEvidence, types } from '../../../src/analysis.js'
+import { checkGuardrails } from './guardrails.ts'
 
 const platforms = ['WhatsApp','SMS','Correo electrónico','Facebook Marketplace','Instagram','Otro']
 const text = { type:'string' }
@@ -48,6 +49,10 @@ Deno.serve(async req => {
     const bucket = await hash(`${serviceKey}:${ip}`)
     const allowed = await db('rpc/consume_analysis_quota',{method:'POST',body:JSON.stringify({bucket_key:bucket})})
     if (!allowed) throw new PublicError(429,'Has alcanzado el límite de análisis. Espera una hora antes de volver a intentar.')
+    let inputCheck
+    try { inputCheck = await checkGuardrails('input',input.message.trim()) }
+    catch { throw new PublicError(503,'La verificación de seguridad no está disponible. Intenta nuevamente en unos segundos.') }
+    if (!inputCheck.allowed) throw new PublicError(422,'El texto contiene credenciales o instrucciones dirigidas al modelo. Retíralas y vuelve a analizar el mensaje.')
     let response
     try { response = await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:`Bearer ${openaiKey}`,'Content-Type':'application/json'},signal:AbortSignal.timeout(40000),body:JSON.stringify({model:Deno.env.get('OPENAI_MODEL') || 'gpt-4.1-mini',messages:[{role:'system',content:prompt},{role:'user',content:JSON.stringify({platform:input.platform,message:input.message.trim()})}],response_format:{type:'json_schema',json_schema:{name:'scam_analysis',strict:true,schema}},max_completion_tokens:3000})}) }
     catch { throw new PublicError(504,'La IA no respondió a tiempo. Intenta nuevamente.') }
@@ -56,7 +61,12 @@ Deno.serve(async req => {
     const choice = completion.choices?.[0]
     if (choice?.finish_reason !== 'stop' || choice.message?.refusal) throw new PublicError(502,'No fue posible evaluar este mensaje. Revisa el contenido e intenta nuevamente.')
     let analysis
-    try { analysis = validateAnalysis(JSON.parse(choice.message.content)) } catch { throw new PublicError(502,'La IA devolvió una respuesta incompleta. Intenta nuevamente.') }
+    try { analysis = groundEvidence(validateAnalysis(JSON.parse(choice.message.content)),input.message.trim()) } catch { throw new PublicError(502,'La IA no devolvió evidencias verificables. Intenta nuevamente.') }
+    let outputCheck
+    try { outputCheck = await checkGuardrails('output',JSON.stringify(analysis)) }
+    catch { throw new PublicError(503,'No se pudo verificar el resultado de forma segura. Intenta nuevamente.') }
+    if (!outputCheck.allowed) throw new PublicError(502,'El resultado no superó la verificación de seguridad. Intenta nuevamente.')
+    analysis.guardrails = {engine:'nemo-guardrails',version:inputCheck.version,input:'passed',output:'passed',evidence:'grounded'}
     const rows = await db('scam_analyses?select=id,created_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({message:input.message.trim(),platform:input.platform,session_hash:sessionHash,risk_score:analysis.risk_score,risk_level:analysis.risk_level,scam_type:analysis.scam_type,analysis})})
     return reply({analysis,id:rows[0].id,created_at:rows[0].created_at})
   } catch (error) {

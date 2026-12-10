@@ -8,3 +8,12 @@ export function validateAnalysis(a) {
   if (!Array.isArray(a.recommendations) || !a.recommendations.length || a.recommendations.length > 10 || a.recommendations.some(r => typeof r !== 'string' || !r.trim() || r.length > 2000)) throw new Error('Recomendaciones inválidas')
   return a
 }
+
+// Model evidence must be an actual excerpt, not an invented characteristic.
+export function groundEvidence(analysis, message) {
+  const normalize = text => text.toLocaleLowerCase('es').replace(/\s+/g,' ').trim()
+  const source = normalize(message)
+  const signals = analysis.signals.filter(signal => source.includes(normalize(signal.evidence)))
+  if (analysis.risk_score >= 50 && !signals.length) throw new Error('No grounded evidence for high risk')
+  return {...analysis,signals}
+}

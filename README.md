@@ -33,3 +33,15 @@ Los mensajes se envían a OpenAI y se guardan en Supabase. El historial requiere
 La interfaz incluye cuatro mensajes de ejemplo: phishing bancario, Marketplace, mensaje cotidiano y falsa oferta laboral. Cada ejemplo necesita pulsar «Analizar mensaje» y consume una llamada real. Los dominios `.example` de estos mensajes son material de prueba, no enlaces que deba abrir la aplicación.
 
 El resultado es orientativo. Un score de 0–24 corresponde a riesgo bajo, 25–49 medio, 50–74 alto y 75–100 crítico. No representa una probabilidad de fraude.
+
+## NVIDIA NeMo Guardrails
+
+La función Python `api/guardrails.py` ejecuta **nemoguardrails 0.25.0**, mediante `Guardrails(..., require_iorails=True)` y `check()`. Supabase consulta este servicio antes de llamar a OpenAI y antes de guardar el resultado. Las llamadas usan HMAC-SHA256 con un timestamp de hasta 90 segundos. El secreto compartido nunca llega al navegador. Si el servicio falla, el análisis falla de forma explícita; no se omiten los controles silenciosamente.
+
+La política está en `security/nemo.py`: los rails regex bloquean formatos de claves, claves privadas, marcadores de roles e instrucciones explícitas para ignorar instrucciones del modelo. El control de salida bloquea formatos de credenciales y etiquetas ejecutables. Esto no es un detector universal de prompt injection: las reglas tienen cobertura limitada y pueden tener falsos positivos. No usamos la moderación general para bloquear amenazas, pagos o phishing, porque son precisamente la evidencia que ScamLab analiza. No se descargan modelos ni se utiliza GPU. Los módulos de embeddings no utilizados se excluyen del paquete de Vercel para respetar su límite de tamaño.
+
+Además de NeMo, `groundEvidence()` comprueba que cada evidencia sea un fragmento del mensaje. Descarta señales inventadas y rechaza puntuaciones altas sin ninguna evidencia verificable. El frontend solo muestra la marca de verificación cuando el análisis guardado contiene metadatos de los controles ejecutados; el historial anterior sigue disponible sin esa marca.
+
+Configurar `GUARDRAILS_SHARED_SECRET` con el mismo valor secreto en Vercel (Production/Preview) y Supabase. Configurar en Supabase `GUARDRAILS_URL=https://hackaton-supabase-2026.vercel.app/api/guardrails`. `node scripts/provision-guardrails.mjs` configura el secreto con las CLIs autenticadas y deja una copia local en `.env.guardrails`, excluida de Git y de Vercel. No publicar ese archivo. La clave de OpenAI continúa únicamente en Supabase.
+
+Pruebas: instalar `requirements.txt` en un entorno Python 3.12 aislado y ejecutar `python -m unittest discover -s tests -p test_nemo.py -v`. `npm test` verifica formato, coherencia del score y evidencias. `scripts/check-nemo-deployment.mjs` comprueba la librería desplegada mediante Vercel CLI. `scripts/test-live-analysis.mjs` consume cuatro análisis reales y comprueba persistencia e aislamiento del historial.

@@ -1,0 +1,8 @@
+.env*
+!.env.example
+.git/
+tests/
+scripts/
+supabase/
+__pycache__/
+*.pyc
