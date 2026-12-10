@@ -1,0 +1,10 @@
+export const levels = ['low', 'medium', 'high', 'critical']
+export const types = ['phishing','impersonation','financial_fraud','marketplace_scam','fake_prize','romance_scam','job_scam','investment_scam','malware','other','unknown']
+export function riskLevel(score) { return score < 25 ? 'low' : score < 50 ? 'medium' : score < 75 ? 'high' : 'critical' }
+export function validateAnalysis(a) {
+  if (!a || !Number.isInteger(a.risk_score) || a.risk_score < 0 || a.risk_score > 100 || a.risk_level !== riskLevel(a.risk_score) || !types.includes(a.scam_type) || !['low','medium','high'].includes(a.confidence)) throw new Error('Respuesta de análisis inválida')
+  for (const key of ['summary','explanation']) if (typeof a[key] !== 'string' || !a[key].trim() || a[key].length > 6000) throw new Error('Respuesta de análisis inválida')
+  if (!Array.isArray(a.signals) || a.signals.length > 15 || a.signals.some(s => !s || typeof s.name !== 'string' || !s.name || s.name.length > 300 || typeof s.evidence !== 'string' || !s.evidence || s.evidence.length > 2000 || !['low','medium','high'].includes(s.severity))) throw new Error('Señales inválidas')
+  if (!Array.isArray(a.recommendations) || !a.recommendations.length || a.recommendations.length > 10 || a.recommendations.some(r => typeof r !== 'string' || !r.trim() || r.length > 2000)) throw new Error('Recomendaciones inválidas')
+  return a
+}
